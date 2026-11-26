@@ -1,5 +1,5 @@
 from tokenizer.pretokenizer import PreTokenizer
-from tokenizer.tokenizer import BPETokenizer
+from tokenizer.tokenizer import BPETrainer
 from utils import constants, logging_utils, io_utils
 import logging
 import time
@@ -15,7 +15,7 @@ logging.basicConfig(
     format="[%(levelname)s] %(asctime)s %(message)s",
 )
 
-tokenizer = BPETokenizer(
+tokenizer = BPETrainer(
 )
 
 # input_path = "./data/TinyStoriesV2-GPT4-valid.txt"

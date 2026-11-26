@@ -9,7 +9,7 @@ import torch
 from jaxtyping import Bool, Float, Int
 from torch import Tensor
 
-from tokenizer.tokenizer import BPETokenizer, Tokenized
+from tokenizer.tokenizer import BPETrainer, Tokenized
 
 
 def run_linear(
@@ -591,7 +591,7 @@ def run_train_bpe(
                 representing that <token1> was merged with <token2>.
                 Merges are ordered by order of creation.
     """
-    bpe_tokenizer = BPETokenizer()
+    bpe_tokenizer = BPETrainer()
     bpe_tokenizer.perf_train(
         input_path=input_path, # type: ignore
         vocab_size=vocab_size,

@@ -11,14 +11,14 @@ import time
 import logging
 
 
-class BPETokenizer:
+class BPETrainer:
     def __init__(
-        self: BPETokenizer,
+        self: BPETrainer,
     ):
         self.tokenized = None
 
     def naive_train(
-        self: BPETokenizer,
+        self: BPETrainer,
         input_path: str,
         vocab_size: int = 10000,
         special_tokens: list[str] = ["<|endoftext|>"],
@@ -61,7 +61,7 @@ class BPETokenizer:
         return self.tokenized
 
     def perf_train(
-        self: BPETokenizer,
+        self: BPETrainer,
         input_path: str,
         vocab_size: int = 10000,
         special_tokens: list[str] = ["<|endoftext|>"],
