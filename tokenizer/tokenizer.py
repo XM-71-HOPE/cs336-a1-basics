@@ -167,15 +167,6 @@ class BPETokenizer:
                 round_start = time.perf_counter()
                 logging.debug(f"round {res.size()+1} started")
 
-            # bro you know what single process is actually way faster
-
-            # _, max_bp = self._from_pretokens_to_bp_counts(
-            #     pretokens=pretokens,
-            #     process_nums=count_bp_process_nums,
-            #     batch_size=count_bp_batch_size,
-            #     chunksize=count_bp_chunksize
-            # )
-
             bp_dict, max_bp = self._from_pretokens_to_bp_counts_single_with_max(
                 pretokens=pretokens.items()
             )
@@ -186,15 +177,6 @@ class BPETokenizer:
             res.merge.append(max_bp[0])
             res.vocab[res.size()] = max_bp[0].first + max_bp[0].second
 
-            # pretokens = self._apply_merge_to_pretokens_naive(
-            #     max_bp[0],
-            #     pretokens,
-            #     apply_merge_process_nums
-            # )
-
-            # pretokens = dict(self._apply_merge_to_pretokens_naive_single(
-            #     (max_bp[0], pretokens.items())
-            # ))
             self._apply_merge_to_pretokens_targeted_single(
                 (max_bp[0], pretokens, bp_dict[max_bp[0]])
             )

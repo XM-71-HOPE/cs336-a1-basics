@@ -18,9 +18,10 @@ logging.basicConfig(
 tokenizer = BPETokenizer(
 )
 
-# input_path = "../data/TinyStoriesV2-GPT4-valid.txt"
-input_path = "../data/TinyStoriesV2-GPT4-train.txt"
-# input_path = "../data/tmp.txt"
+# input_path = "./data/TinyStoriesV2-GPT4-valid.txt"
+# input_path = "./data/TinyStoriesV2-GPT4-train.txt"
+input_path = "./data/owt_train.txt"
+# input_path = "./data/tmp.txt"
 
 # tokenized = tokenizer.naive_train(
 #     input_path=input_path,
@@ -34,7 +35,7 @@ input_path = "../data/TinyStoriesV2-GPT4-train.txt"
 
 tokenized = tokenizer.perf_train(
     input_path=input_path,
-    vocab_size = 1600,
+    vocab_size = 10000,
     special_tokens = ['<|endoftext|>'],
     pretokenize_pattern=constants.REGEX_PATTERN,
     pretokenize_process_nums=16,
@@ -43,7 +44,7 @@ tokenized = tokenizer.perf_train(
 )
 
 io_utils.serialize_to_file(
-    filename="../results/tokenized_tinystories.pkl",
+    filename="./results/tokenized_owt.pkl",
     object=tokenized,
     force=False
 )
