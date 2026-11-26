@@ -116,9 +116,9 @@ class PreTokenizer:
         file, split = params 
         st, ed = split
         if st<0:
-            raise ValueError
+            raise ValueError(f"negative st: {st}")
         if ed<=st:
-            raise ValueError
+            raise ValueError(f"Illegal st, ed: {st}, {ed}")
         with open(file=file, mode='rb') as fs:
             fs.seek(st)
             text = fs.read(ed - st)
@@ -153,7 +153,7 @@ class PreTokenizer:
         return res
 
     def _find_eofs_complete(
-        self, input_path: str, raw_split_num: int = 1, process_nums: int = 1, split_nums_per_work: int | None = None
+        self, input_path: str, desired_raw_split_num: int = 1, process_nums: int = 1, split_nums_per_work: int | None = None
     ) -> list[tuple[int, int]]:
         """
         finds all the special tokens in the input text, returns the byte position for each beginning of the special tokens in [st, ed) form
@@ -171,8 +171,8 @@ class PreTokenizer:
         filesize = os.path.getsize(input_path)
 
         #define the starting point of each process
-        step_size = filesize // raw_split_num
-        sts = range(0, filesize, step_size)[0:raw_split_num]
+        step_size = filesize // desired_raw_split_num
+        sts = range(0, filesize, step_size)[0:desired_raw_split_num]
         sts = list(sts)
         sts.append(filesize)
         final_result = []
@@ -188,7 +188,10 @@ class PreTokenizer:
         with Pool(processes=process_nums) as pool:
             res = pool.starmap(self._find_eofs_single, tasks, split_nums_per_work)
         for chunk in res:
-            final_result.extend(chunk)
+            for eof in chunk:
+                if not final_result or not eof == final_result[-1]:
+                    final_result.append(eof)
+            # final_result.extend(chunk)
 
         if DEBUG.value == "PRETOKENIZER":
             # print(final_result)
@@ -239,7 +242,7 @@ class PreTokenizer:
             filesize=filesize,
             eofs = self._find_eofs_complete(
                 input_path=input_path,
-                raw_split_num=raw_split_num,
+                desired_raw_split_num=raw_split_num,
                 process_nums=process_nums,
                 split_nums_per_work=split_nums_per_work
             )
