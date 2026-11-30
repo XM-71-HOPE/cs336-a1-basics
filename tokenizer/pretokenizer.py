@@ -109,6 +109,25 @@ class PreTokenizer:
                 res[chars] = 1
         return res
 
+    def pretokenize_single_sentence_encode(
+        self,
+        input: str
+    ) -> list[PreToken]:
+        res = []
+        iter = re.finditer(
+            self.pattern,
+            input,
+        )
+        for _match in iter:
+            chunk = _match.group().encode()
+            chars = []
+            for i in range(len(chunk)):
+                chars.append(chunk[i:i+1])
+                pass
+            chars = tuple(chars)
+            res.append(chars)
+        return res
+
     def _pretokenize_single_split(
         self,
         params: tuple[str, tuple[int, int]]

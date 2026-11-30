@@ -1,11 +1,12 @@
 from __future__ import annotations
-from typing import NamedTuple
+from typing import Iterator, NamedTuple
 from multiprocessing import Pool
 from utils import io_utils
 from utils.constants import DEBUG, REGEX_PATTERN
 from tokenizer.pretokenizer import PreToken, PreTokenCount, PreTokenizer
 from itertools import batched
 from typing import Iterable
+import regex as re
 import os
 import time
 import logging
@@ -436,6 +437,137 @@ class BPETrainer:
                     bp_dict[bp] = set()
                 pt_set = bp_dict[bp]
                 pt_set.add(new_pt)
+
+class BPETokenizer:
+    def __init__(
+        self,
+        vocab: dict[int, bytes],
+        merges: list[BytesPair],
+        special_tokens: list[str] | None = None
+    ):
+        if special_tokens is None:
+            special_tokens = [] 
+        self.vocab = vocab
+        self.vocab_inv: dict[bytes, int] = {}
+        for (id, word) in vocab.items():
+            self.vocab_inv[word] = id
+        self.merges = merges
+        self.special_tokens = special_tokens
+        self.special_tokens_encoded = [s.encode() for s in special_tokens]
+        self.rank_dict = {}
+        for (rank, bp) in enumerate(merges):
+            self.rank_dict[bp] = rank
+
+        self.pretokenizer = PreTokenizer(
+            pattern=REGEX_PATTERN,
+            special_tokens=self.special_tokens
+        )
+
+    @classmethod
+    def from_files(
+        cls,
+        vocab_file_path: str,
+        merge_file_path: str,
+        special_tokens: list[str] | None = None
+    ) -> BPETokenizer:
+        vocab = io_utils.load_from_file(
+            vocab_file_path
+        )
+        merges = io_utils.load_from_file(
+            merge_file_path
+        )
+        return cls(vocab, merges, special_tokens)
+
+    def encode(
+        self,
+        text: str
+    ) -> list[int]:
+        splits = []
+        res = []
+        if len(self.special_tokens) > 0:
+            def _generate_pattern() -> str:
+                res = "("
+                for ss in self.special_tokens:
+                    res+=re.escape(ss)+'|'
+                res = res.removesuffix('|')
+                res+=')'
+                return res
+            splits = re.split(
+                pattern=_generate_pattern(),
+                string=text
+            )
+        else:
+            splits.append(text)
+        
+        for (i, split) in enumerate(splits):
+            if i % 2 == 1:
+                res.append(self.vocab_inv[split.encode()])
+                continue
+            pretokens = self.pretokenizer.pretokenize_single_sentence_encode(
+                split
+            )
+            for pt in pretokens:
+                while True:
+                    win_bp = None
+                    for j in range(len(pt) - 1):
+                        cur_bp = BytesPair(pt[j], pt[j+1])
+                        if cur_bp not in self.rank_dict:
+                            continue
+                        if win_bp == None or self.rank_dict[win_bp] > self.rank_dict[cur_bp]:
+                            win_bp = cur_bp     #want smaller ranks
+                    if(win_bp == None):
+                        break
+                    pt = self.apply_merge_to_pretoken_naive(
+                        pt,
+                        win_bp
+                    )
+                for token in pt:
+                    res.append(self.vocab_inv[token])
+        
+        return res
+        
+    def apply_merge_to_pretoken_naive(
+        self,
+        pretoken: PreToken,
+        bp_to_merge: BytesPair
+    ) -> PreToken:
+        """apply a merge to a pretoken"""
+        word = pretoken
+        new_word = []
+        i = 0
+        while i < len(word):
+            if i < len(word) - 1 and (word[i], word[i + 1]) == bp_to_merge:
+                new_word.append(bp_to_merge.first + bp_to_merge.second)
+                i += 2  # skips the merged bytes
+                continue
+            new_word.append(word[i])
+            i += 1
+        new_word = tuple(new_word)
+        return new_word
+
+    def _encode_pretoken(
+        self,
+        pretoken: bytes
+    ) -> list[int]:
+        res = [] 
+        raise NotImplementedError
+
+    def encode_iterable(
+        self,
+        iterable: Iterable[str],
+    ) -> Iterator[int]:
+        raise NotImplementedError
+
+    def decode(
+        self,
+        ids: list[int],
+    ) -> str:
+        res = b''
+        for id in ids:
+            res += self.vocab[id]
+        res = res.decode()
+        return res
+    
 
 class Tokenized(NamedTuple):
     vocab: dict[int, bytes]
