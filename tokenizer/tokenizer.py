@@ -452,6 +452,10 @@ class BPETokenizer:
         for (id, word) in vocab.items():
             self.vocab_inv[word] = id
         self.merges = merges
+        special_tokens.sort(
+            key = len,
+            reverse=True
+        )
         self.special_tokens = special_tokens
         self.special_tokens_encoded = [s.encode() for s in special_tokens]
         self.rank_dict = {}
@@ -561,7 +565,7 @@ class BPETokenizer:
         res = b''
         for id in ids:
             res += self.vocab[id]
-        res = res.decode()
+        res = res.decode(errors='replace')
         return res
     
 
