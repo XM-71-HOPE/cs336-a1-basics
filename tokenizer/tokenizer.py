@@ -545,18 +545,14 @@ class BPETokenizer:
         new_word = tuple(new_word)
         return new_word
 
-    def _encode_pretoken(
-        self,
-        pretoken: bytes
-    ) -> list[int]:
-        res = [] 
-        raise NotImplementedError
-
     def encode_iterable(
         self,
         iterable: Iterable[str],
     ) -> Iterator[int]:
-        raise NotImplementedError
+        for text in iterable:
+            cur = self.encode(text)
+            for res in cur:
+                yield res
 
     def decode(
         self,
