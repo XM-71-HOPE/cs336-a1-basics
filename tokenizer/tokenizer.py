@@ -103,6 +103,7 @@ class BPETrainer:
         self.tokenized = self.perf_train_pretokens(
             pretokens=pretokens,
             vocab_size=vocab_size,
+            special_tokens=special_tokens
         )
 
         return self.tokenized
