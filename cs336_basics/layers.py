@@ -66,3 +66,79 @@ class Embedding(nn.Module):
         return self.weight[token_ids]
 
 
+class RMSNorm(nn.Module):
+    def __init__(
+        self,
+        d_model: int,
+        eps: float = 1e-5,
+        device: torch.device | None = None,
+        dtype: torch.dtype | None = None,
+    ):
+        super().__init__()
+        gamma_tensor = torch.ones(size = (d_model, ), device=device, dtype=dtype)
+        self.g = nn.Parameter(gamma_tensor)
+        self.d_model = d_model
+        self.eps = eps
+
+    def forward(
+        self,
+        x: torch.Tensor
+    ) -> torch.Tensor:
+        in_dtype = x.dtype
+        x = x.to(torch.float32)
+        rms = torch.sqrt((x*x).mean(dim = -1, keepdim=True)+ self.eps)
+        res = einops.einsum(
+            x / rms, self.g,
+            "... in, in -> ... in"
+        )
+        return res.to(in_dtype)
+
+class SiLU(nn.Module):
+    def __init__(
+        self
+    ):
+        super().__init__()
+
+    def forward(
+        self,
+        x: torch.Tensor
+    ) -> torch.Tensor:
+        return x * x.sigmoid()
+
+
+class SwiGLU(nn.Module):
+    def __init__(
+        self,
+        d_model: int,
+        d_ff: int,
+        device: torch.device | None = None,
+        dtype: torch.dtype | None = None,
+    ):
+        super().__init__()
+        self.W1 = Linear(
+            in_features=d_model,
+            out_features=d_ff,
+            device=device,
+            dtype = dtype
+        )
+        self.W2 = Linear(
+            in_features=d_ff,
+            out_features=d_model,
+            device=device,
+            dtype = dtype
+        )
+        self.W3 = Linear(
+            in_features=d_model,
+            out_features=d_ff,
+            device=device,
+            dtype = dtype
+        )
+        self.silu = SiLU()
+
+    def forward(
+        self,
+        x: torch.Tensor,
+    ) -> torch.Tensor:
+        return self.W2(
+            self.silu(self.W1(x)) * self.W3(x)
+        )

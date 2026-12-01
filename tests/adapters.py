@@ -9,7 +9,7 @@ import torch
 from jaxtyping import Bool, Float, Int
 from torch import nn, Tensor
 
-from cs336_basics.layers import Embedding, Linear
+from cs336_basics.layers import *
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, Tokenized
 
 
@@ -94,7 +94,18 @@ def run_swiglu(
     # swiglu.w1.weight.data = w1_weight
     # swiglu.w2.weight.data = w2_weight
     # swiglu.w3.weight.data = w3_weight
-    raise NotImplementedError
+    swiglu = SwiGLU(
+        d_model,
+        d_ff
+    )
+    swiglu.load_state_dict(
+        {
+            "W1.weight": w1_weight,
+            "W2.weight": w2_weight,
+            "W3.weight": w3_weight
+        }
+    )
+    return swiglu(in_features)
 
 
 def run_scaled_dot_product_attention(
@@ -389,7 +400,12 @@ def run_rmsnorm(
         Float[Tensor,"... d_model"]: Tensor of with the same shape as `in_features` with the output of running
         RMSNorm of the `in_features`.
     """
-    raise NotImplementedError
+    layer = RMSNorm(
+        d_model=d_model,
+        eps = eps
+    )
+    layer.load_state_dict({"g": weights})
+    return layer(in_features)
 
 
 def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
@@ -403,7 +419,8 @@ def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
         Float[Tensor,"..."]: of with the same shape as `in_features` with the output of applying
         SiLU to each element.
     """
-    raise NotImplementedError
+    layer = SiLU()
+    return layer(in_features)
 
 
 def run_get_batch(
