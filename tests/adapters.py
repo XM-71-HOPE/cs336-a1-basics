@@ -7,8 +7,9 @@ from typing import IO, Any, BinaryIO
 import numpy.typing as npt
 import torch
 from jaxtyping import Bool, Float, Int
-from torch import Tensor
+from torch import nn, Tensor
 
+from cs336_basics.layers import Linear
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, Tokenized
 
 
@@ -30,8 +31,12 @@ def run_linear(
     Returns:
         Float[Tensor, "... d_out"]: The transformed output of your linear module.
     """
-
-    raise NotImplementedError
+    layer = Linear(
+        d_in,
+        d_out
+    )
+    layer.load_state_dict({"weight": weights})
+    return layer.forward(in_features)
 
 
 def run_embedding(
