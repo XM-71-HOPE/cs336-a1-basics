@@ -2,6 +2,7 @@ import math
 
 import einops
 import torch
+from .functions import *
 from torch import nn
 
 class Linear(nn.Module):
@@ -103,7 +104,7 @@ class SiLU(nn.Module):
         self,
         x: torch.Tensor
     ) -> torch.Tensor:
-        return x * x.sigmoid()
+        return silu(x)
 
 
 class SwiGLU(nn.Module):
@@ -190,7 +191,5 @@ class Softmax(nn.Module):
         x: torch.Tensor,
         dim: int
     ) -> torch.Tensor:
-        tmp = x.amax(dim = dim, keepdim=True)
-        tmp = x - tmp
-        return tmp.exp()/tmp.exp().sum(dim = dim, keepdim=True)
+        return softmax(x, dim)
 
