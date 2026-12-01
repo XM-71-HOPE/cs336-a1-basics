@@ -142,3 +142,55 @@ class SwiGLU(nn.Module):
         return self.W2(
             self.silu(self.W1(x)) * self.W3(x)
         )
+
+class RoPE(nn.Module):
+    cos_cache: torch.Tensor
+    sin_cache: torch.Tensor
+    def __init__(
+        self,
+        theta: float,
+        d_k: int,
+        max_seq_len: int,
+        device: torch.device | None = None
+    ):
+        super().__init__()
+        thetas = 1 / theta ** torch.linspace(0 / d_k, (d_k - 2) / d_k, d_k // 2, device=device, dtype = torch.float32)
+        angles = einops.einsum(
+            thetas, torch.arange(max_seq_len, device=device, dtype=torch.float32), 
+            "d_k_over_2, msl -> msl d_k_over_2"
+        )
+        self.register_buffer("cos_cache", angles.cos(), persistent=False)
+        self.register_buffer("sin_cache", angles.sin(), persistent=False)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        token_positions: torch.Tensor
+    ) -> torch.Tensor:
+        a = x[..., ::2]
+        b = x[..., 1::2]
+        cos = self.cos_cache[token_positions]
+        sin = self.sin_cache[token_positions]
+
+        a_rot = a*cos - b*sin
+        b_rot = a*sin + b*cos
+
+        return einops.rearrange(
+            [a_rot, b_rot], "coord ... pair -> ... (pair coord)"
+        )
+
+class Softmax(nn.Module):
+    def __init__(
+        self
+    ):
+        super().__init__()
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        dim: int
+    ) -> torch.Tensor:
+        tmp = x.amax(dim = dim, keepdim=True)
+        tmp = x - tmp
+        return tmp.exp()/tmp.exp().sum(dim = dim, keepdim=True)
+
