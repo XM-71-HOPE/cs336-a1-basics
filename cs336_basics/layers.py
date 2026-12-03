@@ -36,7 +36,7 @@ class Linear(nn.Module):
     ) -> torch.Tensor:
         return einops.einsum(
             self.weight, x,
-            "out in, ... in -> ... out"
+            "out_dim in_dim, ... in_dim -> ... out_dim"
         )
 
 class Embedding(nn.Module):
@@ -93,7 +93,7 @@ class RMSNorm(nn.Module):
         rms = torch.sqrt((x*x).mean(dim = -1, keepdim=True)+ self.eps)
         res = einops.einsum(
             x / rms, self.g,
-            "... in, in -> ... in"
+            "... d_model, d_model -> ... d_model"
         )
         return res.to(in_dtype)
 
