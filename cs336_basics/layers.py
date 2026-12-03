@@ -1,4 +1,5 @@
 import math
+from typing import Any
 
 import einops
 import torch
@@ -166,12 +167,18 @@ class RoPE(nn.Module):
     def forward(
         self,
         x: torch.Tensor,
-        token_positions: torch.Tensor
+        token_positions: torch.Tensor | None = None
     ) -> torch.Tensor:
         a = x[..., ::2]
         b = x[..., 1::2]
-        cos = self.cos_cache[token_positions]
-        sin = self.sin_cache[token_positions]
+
+        if token_positions is not None:
+            cos = self.cos_cache[token_positions]
+            sin = self.sin_cache[token_positions]
+        else:
+            seq_len = x.shape[-2]
+            cos = self.cos_cache[0:seq_len]
+            sin = self.sin_cache[0:seq_len]
 
         a_rot = a*cos - b*sin
         b_rot = a*sin + b*cos
@@ -193,3 +200,86 @@ class Softmax(nn.Module):
     ) -> torch.Tensor:
         return softmax(x, dim)
 
+class MultiHeadSelfAttention(nn.Module):
+    def __init__(
+        self,
+        d_model: int,
+        num_heads: int,
+        rope: RoPE | None = None,
+        device: torch.device | None = None,
+        dtype: torch.dtype | None = None
+    ):
+        super().__init__()
+        self.Wq = Linear(
+            d_model,
+            d_model,
+            device,
+            dtype
+        )
+        self.Wk = Linear(
+            d_model,
+            d_model,
+            device,
+            dtype
+        )
+        self.Wv = Linear(
+            d_model,
+            d_model,
+            device,
+            dtype
+        )
+        self.Wo = Linear(
+            d_model,
+            d_model,
+            device,
+            dtype
+        )
+        self.rope = rope
+
+        self.num_heads = num_heads
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        mask: torch.Tensor | None = None,
+        token_positions: list[int] | None = None
+    ) -> torch.Tensor:
+        Q = self.Wq(x)
+        K = self.Wk(x)
+        V = self.Wv(x)
+
+        Q_splits = einops.rearrange(
+            Q,
+            "... seq_len (num_heads d_head) -> ... num_heads seq_len d_head",
+            num_heads = self.num_heads
+        )
+        K_splits = einops.rearrange(
+            K,
+            "... seq_len (num_heads d_head) -> ... num_heads seq_len d_head",
+            num_heads = self.num_heads
+        )
+        V_splits = einops.rearrange(
+            V,
+            "... seq_len (num_heads d_head) -> ... num_heads seq_len d_head",
+            num_heads = self.num_heads
+        )
+
+        if self.rope is not None:
+            Q_splits = self.rope(
+                Q_splits,
+                token_positions
+            )
+            K_splits = self.rope(
+                K_splits,
+                token_positions
+            )
+        
+        res = einops.rearrange(
+            scaled_dot_product_attention(
+                Q_splits, K_splits, V_splits,
+                mask
+            ),
+            "... num_heads seq_len d_head -> ... seq_len (num_heads d_head)",
+        )
+
+        return self.Wo(res)
