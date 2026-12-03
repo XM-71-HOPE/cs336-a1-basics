@@ -342,6 +342,38 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
+    renames = {
+        "attn.q_proj.weight": "mhsa.Wq.weight",
+        "attn.k_proj.weight": "mhsa.Wk.weight",
+        "attn.v_proj.weight": "mhsa.Wv.weight",
+        "attn.output_proj.weight": "mhsa.Wo.weight",
+        "ffn.w1.weight": "ffn.W1.weight",
+        "ffn.w2.weight": "ffn.W2.weight",
+        "ffn.w3.weight": "ffn.W3.weight",
+        "ln1.weight": "n1.g.weight",
+        "ln2.weight": "n2.g.weight",
+    }
+    layer = TransformerBlock(
+        d_model=d_model,
+        num_heads=num_heads,
+        d_ff=d_ff,
+        rope = RoPE(
+            theta=theta,
+            d_k=d_model//num_heads,
+            max_seq_len=max_seq_len,
+        ),
+    )
+    layer.load_state_dict({new: weights[old] for old, new in renames.items()})
+    mask = torch.tril(
+        torch.ones((max_seq_len, max_seq_len), dtype=torch.bool),
+        diagonal=0,
+    )
+    seq_len = in_features.shape[-2]
+    return layer.forward(
+        in_features,
+        mask = mask[0:seq_len, 0:seq_len]
+    )
+
     raise NotImplementedError
 
 

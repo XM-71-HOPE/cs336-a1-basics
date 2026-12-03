@@ -242,7 +242,7 @@ class MultiHeadSelfAttention(nn.Module):
         self,
         x: torch.Tensor,
         mask: torch.Tensor | None = None,
-        token_positions: list[int] | None = None
+        token_positions: torch.Tensor | None = None
     ) -> torch.Tensor:
         Q = self.Wq(x)
         K = self.Wk(x)
@@ -283,3 +283,66 @@ class MultiHeadSelfAttention(nn.Module):
         )
 
         return self.Wo(res)
+
+class TransformerBlock(nn.Module):
+    def __init__(
+        self,
+        d_model: int,
+        num_heads: int,
+        d_ff: int,
+        rope: RoPE | None = None,
+        rms_norm_eps: float | None = None,
+        device: torch.device | None = None,
+        dtype: torch.dtype | None = None
+    ):
+        super().__init__()
+        if rms_norm_eps is None:
+            self.n1 = RMSNorm(
+                d_model = d_model,
+                device = device,
+                dtype = dtype
+            )
+            self.n2 = RMSNorm(
+                d_model = d_model,
+                device = device,
+                dtype = dtype
+            )
+        else:
+            self.n1 = RMSNorm(
+                d_model = d_model,
+                eps = rms_norm_eps,
+                device = device,
+                dtype = dtype
+            )
+            self.n2 = RMSNorm(
+                d_model = d_model,
+                eps = rms_norm_eps,
+                device = device,
+                dtype = dtype
+            ) 
+        self.mhsa = MultiHeadSelfAttention(
+            d_model=d_model,
+            num_heads=num_heads,
+            rope=rope,
+            device=device,
+            dtype=dtype
+        )
+        self.ffn = SwiGLU(
+            d_model=d_model,
+            d_ff = d_ff,
+            device=device,
+            dtype=dtype
+        )
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        mask: torch.Tensor | None = None,
+        token_positions: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        y = x + self.mhsa(
+            self.n1(x),
+            mask,
+            token_positions,
+        )
+        return y + self.ffn.forward(y)
