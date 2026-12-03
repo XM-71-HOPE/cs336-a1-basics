@@ -272,6 +272,20 @@ def run_rope(
     )
 
 
+_TRANSFORMER_BLOCK_WEIGHT_NAMES = {
+    "attn.q_proj.weight": "mhsa.Wq.weight",
+    "attn.k_proj.weight": "mhsa.Wk.weight",
+    "attn.v_proj.weight": "mhsa.Wv.weight",
+    "attn.output_proj.weight": "mhsa.Wo.weight",
+    "ffn.w1.weight": "ffn.W1.weight",
+    "ffn.w2.weight": "ffn.W2.weight",
+    "ffn.w3.weight": "ffn.W3.weight",
+    "ln1.weight": "n1.g",
+    "ln2.weight": "n2.g",
+}
+
+
+
 def run_transformer_block(
     d_model: int,
     num_heads: int,
@@ -342,17 +356,6 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
-    renames = {
-        "attn.q_proj.weight": "mhsa.Wq.weight",
-        "attn.k_proj.weight": "mhsa.Wk.weight",
-        "attn.v_proj.weight": "mhsa.Wv.weight",
-        "attn.output_proj.weight": "mhsa.Wo.weight",
-        "ffn.w1.weight": "ffn.W1.weight",
-        "ffn.w2.weight": "ffn.W2.weight",
-        "ffn.w3.weight": "ffn.W3.weight",
-        "ln1.weight": "n1.g.weight",
-        "ln2.weight": "n2.g.weight",
-    }
     layer = TransformerBlock(
         d_model=d_model,
         num_heads=num_heads,
@@ -363,7 +366,10 @@ def run_transformer_block(
             max_seq_len=max_seq_len,
         ),
     )
-    layer.load_state_dict({new: weights[old] for old, new in renames.items()})
+    layer.load_state_dict({
+        model_key: weights[reference_key]
+        for reference_key, model_key in _TRANSFORMER_BLOCK_WEIGHT_NAMES.items()
+    })
     mask = torch.tril(
         torch.ones((max_seq_len, max_seq_len), dtype=torch.bool),
         diagonal=0,
@@ -456,7 +462,28 @@ def run_transformer_lm(
         Float[Tensor, "batch_size sequence_length vocab_size"]: Tensor with the predicted unnormalized
         next-word distribution for each token.
     """
-    raise NotImplementedError
+    model = TransformerLM(
+        vocab_size=vocab_size,
+        context_length=context_length,
+        num_layers=num_layers,
+        d_model=d_model,
+        d_ff=d_ff,
+        num_heads=num_heads,
+        rope_theta=rope_theta,
+        device=in_indices.device,
+        dtype=weights["token_embeddings.weight"].dtype,
+    )
+    model_weights = {
+        "embedding.weight": weights["token_embeddings.weight"],
+        "final_norm.g": weights["ln_final.weight"],
+        "lm_head.weight": weights["lm_head.weight"],
+    }
+    for index in range(num_layers):
+        for reference_key, model_key in _TRANSFORMER_BLOCK_WEIGHT_NAMES.items():
+            model_weights[f"transformers.{index}.{model_key}"] = weights[f"layers.{index}.{reference_key}"]
+
+    model.load_state_dict(model_weights)
+    return model(in_indices)
 
 
 def run_rmsnorm(

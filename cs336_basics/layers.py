@@ -72,11 +72,13 @@ class RMSNorm(nn.Module):
     def __init__(
         self,
         d_model: int,
-        eps: float = 1e-5,
+        eps: float | None = 1e-5,
         device: torch.device | None = None,
         dtype: torch.dtype | None = None,
     ):
         super().__init__()
+        if eps is None:
+            eps = 1e-5
         gamma_tensor = torch.ones(size = (d_model, ), device=device, dtype=dtype)
         self.g = nn.Parameter(gamma_tensor)
         self.d_model = d_model
@@ -345,4 +347,84 @@ class TransformerBlock(nn.Module):
             mask,
             token_positions,
         )
-        return y + self.ffn.forward(y)
+        return y + self.ffn(self.n2(y))
+    
+class TransformerLM(nn.Sequential):
+    def __init__(
+        self,
+        vocab_size: int,
+        context_length: int,
+        num_layers: int,
+        d_model: int,
+        d_ff: int,
+        num_heads: int,
+        rope_theta: float,
+        rms_norm_eps: float | None = None,
+        device: torch.device | None = None,
+        dtype: torch.dtype | None = None,
+    ):
+        super().__init__()
+        self.embedding = Embedding(
+            num_embeddings=vocab_size,
+            embedding_dim=d_model,
+            device=device,
+            dtype=dtype
+        )
+
+        self.rope = RoPE(
+            theta=rope_theta,
+            d_k = d_model // num_heads,
+            max_seq_len=context_length,
+            device = device,
+        )
+
+        self.num_layers = num_layers
+
+        self.mask = torch.ones(
+            size = (context_length, context_length),
+            device=device,
+            dtype=torch.bool,
+        ).tril_(0)
+
+        self.transformers = nn.ModuleList(
+            TransformerBlock(
+                d_model=d_model,
+                d_ff=d_ff,
+                num_heads=num_heads,
+                rope = self.rope,
+                rms_norm_eps=rms_norm_eps,
+                device=device,
+                dtype=dtype,
+            ) for _ in range(0, num_layers)
+        )
+
+        self.final_norm = RMSNorm(
+            d_model=d_model,
+            eps=rms_norm_eps,
+            device=device,
+            dtype=dtype
+        )
+
+        self.lm_head = Linear(
+            in_features=d_model,
+            out_features=vocab_size,
+            device=device,
+            dtype=dtype
+        )
+
+    def forward(
+        self,
+        in_tokens: torch.LongTensor,
+    ) -> torch.Tensor:
+        seq_len = in_tokens.shape[-1]
+        y = self.embedding(
+            in_tokens
+        )
+        for i in range(0, self.num_layers):
+            y = self.transformers[i](
+                y,
+                self.mask[0:seq_len, 0:seq_len]
+            )
+        y = self.final_norm(y)
+        y = self.lm_head(y)
+        return y
