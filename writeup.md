@@ -83,3 +83,122 @@ we need attention tricks, asap 😨
 | 10 | visibly decreasing |
 | 100 | converges quickly |
 | 1000 | diverges(exploding) |
+
+# adamw_accounting
+
+## a)
+
+Let $B$ be the batch size, $T$ the context length, $V$ the vocabulary size,
+$L$ the number of layers, and $h$ the number of heads. Write
+$d=d_{\text{model}}$ and use $d_{\text{ff}}=\tfrac{8}{3}d$.
+
+### Parameter count
+
+$$
+P =
+\underbrace{2Vd}_{\text{embedding and LM head}}
++ L\bigl(
+    \underbrace{2d}_{\text{RMSNorm}}
+    + \underbrace{8d^2}_{\text{SwiGLU}}
+    + \underbrace{4d^2}_{\text{MHSA}}
+\bigr)
++ \underbrace{d}_{\text{final RMSNorm}}.
+$$
+
+Equivalently, $P=2Vd+L(2d+12d^2)+d$.
+
+### Activation count
+
+$$
+\begin{aligned}
+A(B) ={}&
+L\Big[
+    \underbrace{2(BT+BTd)}_{\text{two RMSNorms}}
+    + \underbrace{\tfrac{35}{3}BTd}_{\text{SwiGLU}}
+    + \underbrace{5BTd+2BhT^2}_{\text{MHSA}}
+\Big] \\
+&+ \underbrace{BT+BTd}_{\text{final RMSNorm}}
+ + \underbrace{BTV}_{\text{LM head}}
+ + \underbrace{2BTV+5BT+1}_{\text{cross-entropy}}.
+\end{aligned}
+$$
+
+Collecting the terms proportional to batch size gives
+
+$$
+A(B)=B\Big[L\bigl(2T+\tfrac{56}{3}Td+2hT^2\bigr)+6T+Td+3TV\Big]+1.
+$$
+
+### FP32 memory estimate
+
+$$
+\begin{aligned}
+M(B)
+&= 4\bigl(
+    \underbrace{P}_{\text{parameters}}
+    + \underbrace{A(B)}_{\text{activations}}
+    + \underbrace{P}_{\text{gradients}}
+    + \underbrace{2P}_{\text{AdamW state}}
+\bigr) \\
+&= 4\bigl(A(B)+4P\bigr)\quad\text{bytes}.
+\end{aligned}
+$$
+
+
+## b)
+
+For GPT-2 XL, substituting the model dimensions into the FP32 memory estimate gives
+
+$$
+M(B) = 16{,}562{,}884{,}608\,B + 26{,}168{,}601{,}604
+\quad \text{bytes}.
+$$
+
+Using a budget of $80\,\mathrm{GiB}=80\cdot 2^{30}$ bytes,
+
+$$
+B \le
+\frac{80\cdot 2^{30}-26{,}168{,}601{,}604}
+     {16{,}562{,}884{,}608}
+\approx 3.6063.
+$$
+
+The largest integer batch size that fits is **3**.
+
+## c)
+
+Count one FLOP per elementwise arithmetic operation, including square root.
+The count omits arithmetic on shared scalar coefficients such as $\alpha_t$.
+
+| AdamW operation | Work per parameter element | FLOPs |
+| --- | --- | ---: |
+| Weight decay | One multiplication and one subtraction | 2 |
+| First-moment update | Two multiplications and one addition | 3 |
+| Second-moment update | Three multiplications, including $g^2$, and one addition | 4 |
+| Parameter update | One square root, one addition, one division, one multiplication, and one subtraction | 5 |
+
+For $P$ trainable parameters, one AdamW update therefore costs
+
+$$
+(2+3+4+5)P = 14P \quad \text{FLOPs}.
+$$
+
+## d)
+
+The earlier forward-pass accounting gives
+$F_{\text{fwd}} = 3{,}516{,}769{,}894{,}400$ FLOPs for one 1,024-token sequence.
+With 1,024 sequences per training step and a backward pass costing twice the
+forward pass, the step costs $3\cdot 1{,}024\cdot F_{\text{fwd}}+14P$ FLOPs,
+including the AdamW update from (c).
+
+At 50% MFU, the effective throughput is $0.50\cdot 495\times10^{12}$ FLOP/s, so
+
+$$
+t_{\text{step}}
+= \frac{3\cdot 1{,}024\cdot F_{\text{fwd}} + 14P}
+       {0.50\cdot 495\times10^{12}\,\mathrm{FLOP/s}}
+\approx 43.65\,\mathrm{s}.
+$$
+
+For 400,000 steps, the estimated training time on one H100 is
+**4,850.07 hours** (about **202.09 days**, or over half a year).
