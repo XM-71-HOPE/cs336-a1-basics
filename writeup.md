@@ -74,3 +74,12 @@ it is easily observed that as the size of the model increases, the final linear 
 
 as the context goes up to 16x, the overall compute grows enormously as well and attention now takes up nearly 3/4 of the total flops  
 we need attention tricks, asap 😨
+
+# learning_rate_tuning
+
+| Learning rate | Loss behavior |
+| ---: | --- |
+| 1 | down very slowly |
+| 10 | visibly decreasing |
+| 100 | converges quickly |
+| 1000 | diverges(exploding) |
