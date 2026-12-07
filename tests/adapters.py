@@ -10,6 +10,7 @@ from jaxtyping import Bool, Float, Int
 from torch import nn, Tensor
 
 from cs336_basics.layers import *
+from cs336_basics.optimizers import AdamW
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, Tokenized
 
 
@@ -606,6 +607,7 @@ def get_adamw_cls() -> Any:
     """
     Returns a torch.optim.Optimizer that implements AdamW.
     """
+    return AdamW
     raise NotImplementedError
 
 
