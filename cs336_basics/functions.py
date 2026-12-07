@@ -31,3 +31,16 @@ def scaled_dot_product_attention(
     if mask is not None:
         QK_T.masked_fill_(~mask, -torch.inf)
     return softmax(QK_T, -1) @ V
+
+def cross_entropy_loss(
+    logits: Float[Tensor, " batch_size vocab_size"], targets: Int[Tensor, " batch_size"], 
+    return_perplexity: bool = False
+):
+
+    tmp = logits - logits.amax(dim = -1, keepdim=True)
+    log_sum_exp = torch.log(tmp.exp().sum(dim = -1))
+    target_logits = tmp.gather(dim=-1, index=targets.unsqueeze(-1)).squeeze(-1)
+    if not return_perplexity:
+        return (log_sum_exp - target_logits).mean()
+
+    return torch.exp((log_sum_exp - target_logits).mean())
