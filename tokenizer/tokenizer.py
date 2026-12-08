@@ -149,6 +149,21 @@ class BPETrainer:
 
         return res
 
+    def perf_train_pretokens_2(
+        self,
+        pretokens: dict[PreToken, int],
+        vocab_size: int = 10000,
+        special_tokens: list[str] = ["<|endoftext|>"],
+    ) -> Tokenized:
+        special_tokens_encoded = [s.encode() for s in special_tokens]
+        res = Tokenized(
+            self._initialize_vocab(special_tokens_encoded=special_tokens_encoded), []
+        )
+        bp_dict = self._initialize_bp_dict(pretokens)
+        bp_count_dict = self._initialize_bp_count_dict(pretokens)
+
+        raise NotImplementedError
+
     def naive_train_pretokens(
         self,
         pretokens: dict[PreToken, int],
@@ -406,6 +421,19 @@ class BPETrainer:
                     bp_dict[bp] = set()
                 bp_dict[bp].add(pt)
         return bp_dict
+
+    def _initialize_bp_count_dict(
+        self,
+        pretokens: dict[PreToken, int]
+    ) -> dict[BytesPair, int]:
+        bp_count_dict = {}
+        for pt in pretokens:
+            for i in range(len(pt) - 1):
+                bp = BytesPair(pt[i], pt[i+1])
+                if bp not in bp_count_dict:
+                    bp_count_dict[bp] = 0
+                bp_count_dict[bp] += pretokens[pt]
+        return bp_count_dict
 
     def _apply_merge_perf(
         self,
