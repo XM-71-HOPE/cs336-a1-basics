@@ -1,5 +1,5 @@
 from tokenizer.pretokenizer import PreTokenizer
-from tokenizer.tokenizer import BPETrainer
+from tokenizer.tokenizer import *
 from utils import constants, logging_utils, io_utils
 import logging
 import time
@@ -15,17 +15,17 @@ logging.basicConfig(
     format="[%(levelname)s] %(asctime)s %(message)s",
 )
 
-tokenizer = BPETrainer(
+tokenizer = PerfBPETrainer(
 )
 
 # input_path = "./data/TinyStoriesV2-GPT4-valid.txt"
-input_path = "./data/TinyStoriesV2-GPT4-train.txt"
-# input_path = "./data/owt_train.txt"
+# input_path = "./data/TinyStoriesV2-GPT4-train.txt"
+input_path = "./data/owt_train.txt"
 # input_path = "./data/tmp.txt"
 
-tokenized = tokenizer.perf_train(
+tokenized = tokenizer.train(
     input_path=input_path,
-    vocab_size = 10000,
+    vocab_size = 32000,
     special_tokens = ['<|endoftext|>'],
     pretokenize_pattern=constants.REGEX_PATTERN,
     pretokenize_process_nums=16,
@@ -34,7 +34,7 @@ tokenized = tokenizer.perf_train(
 )
 
 io_utils.serialize_to_file(
-    filename="./results/tokenized_owt.pkl",
+    filename="./results/tokenized_owt_perf.pkl",
     object=tokenized,
     force=False
 )

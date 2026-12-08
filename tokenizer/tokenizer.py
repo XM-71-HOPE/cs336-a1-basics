@@ -19,7 +19,7 @@ class BPETrainer:
         self.tokenized = None
 
 
-    def perf_train(
+    def train(
         self: BPETrainer,
         input_path: str,
         vocab_size: int = 10000,
@@ -58,7 +58,7 @@ class BPETrainer:
                 f"time spent during pretokenization: {pretokenize_end - pretokenize_start}"
             )
 
-        self.tokenized = self.perf_train_pretokens(
+        self.tokenized = self.train_pretokens(
             pretokens=pretokens,
             vocab_size=vocab_size,
             special_tokens=special_tokens
@@ -66,7 +66,7 @@ class BPETrainer:
 
         return self.tokenized
 
-    def perf_train_pretokens(
+    def train_pretokens(
         self,
         pretokens: dict[PreToken, int],
         vocab_size: int = 10000,
@@ -354,6 +354,53 @@ class NaiveBPETrainer():
         return (bp_dict, max_bp)
 
 class PerfBPETrainer:
+    def train(
+        self: PerfBPETrainer,
+        input_path: str,
+        vocab_size: int = 10000,
+        special_tokens: list[str] = ["<|endoftext|>"],
+        pretokenize_pattern: str = REGEX_PATTERN,
+        pretokenize_process_nums: int = 1,
+        split_text_process_nums: int = 1,
+        raw_text_split_num: int = 1,
+        split_text_chunksize: int | None = None,
+    ) -> Tokenized:
+        """
+        Tokenize the input .txt file
+        returns the Tokenized object, also saves to self.tokenized
+        currently the implementation after the pretokenization is single-threaded
+        """
+
+        if DEBUG.value == "PROFILING":
+            pretokenize_start = time.perf_counter()
+
+        logging.info("Pretokenization started.")
+
+        pretokenizer = PreTokenizer(pretokenize_pattern, special_tokens)
+        pretokens = pretokenizer.pretokenize(
+            input_path=input_path,
+            process_nums_to_pretokenize=pretokenize_process_nums,
+            process_nums_to_split_text=split_text_process_nums,
+            raw_split_num=raw_text_split_num,
+            split_nums_per_work=split_text_chunksize,
+        )
+
+        logging.info("Pretokenization done.")
+
+        if DEBUG.value == "PROFILING":
+            pretokenize_end = time.perf_counter()
+            logging.debug(
+                f"time spent during pretokenization: {pretokenize_end - pretokenize_start}"
+            )
+
+        self.tokenized = self.train_pretokens(
+            pretokens=pretokens,
+            vocab_size=vocab_size,
+            special_tokens=special_tokens
+        )
+
+        return self.tokenized
+
 
     def train_pretokens(
         self,
@@ -365,25 +412,122 @@ class PerfBPETrainer:
         res = Tokenized(
             _initialize_vocab(special_tokens_encoded=special_tokens_encoded), []
         )
-        bp_dict = self._initialize_bp_dict(pretokens)
-        bp_count_dict = self._initialize_bp_count_dict(pretokens)
-        
+        bp_count_dict, bp_pt_dict = self._initialize_bp_dict(pretokens)
 
-        raise NotImplementedError
-    pass
+        while res.size() < vocab_size:
+            if DEBUG.value == "PROFILING":
+                round_start = time.perf_counter()
+                logging.debug(f"round {res.size()+1} started")
 
-    def _initialize_bp_count_dict(
+            max_bp = (BytesPair(b"", b""), 0)
+            for bp in bp_count_dict.items():
+                if _greater(bp, max_bp):
+                    max_bp = bp
+            max_bp = max_bp[0]
+
+            if DEBUG.value == "PROFILING":
+                bp_maxed = time.perf_counter()
+                logging.debug(f"time spent finding max_bp: {bp_maxed - round_start}")
+
+            res.merge.append(max_bp)
+            res.vocab[res.size()] = max_bp.first+max_bp.second
+
+            self._apply_merge(
+                max_bp,
+                bp_pt_dict,
+                bp_count_dict,
+                pretokens
+            )
+
+            if DEBUG.value == "PROFILING":
+                merged = time.perf_counter()
+                logging.debug(f"time spent merging: {merged - bp_maxed}")
+
+        return res
+
+    def _initialize_bp_dict(
         self,
         pretokens: dict[PreToken, int]
-    ) -> dict[BytesPair, int]:
+    ) -> tuple[dict[BytesPair, int], dict[BytesPair, set[PreToken]]]:
         bp_count_dict = {}
+        bp_pt_dict = {}
         for pt in pretokens:
             for i in range(len(pt) - 1):
                 bp = BytesPair(pt[i], pt[i+1])
                 if bp not in bp_count_dict:
                     bp_count_dict[bp] = 0
+                if not bp_pt_dict.__contains__(bp):
+                    bp_pt_dict[bp] = set()
                 bp_count_dict[bp] += pretokens[pt]
-        return bp_count_dict
+                bp_pt_dict[bp].add(pt)
+        return (bp_count_dict, bp_pt_dict)
+
+    def _apply_merge(
+        self,
+        bp_to_merge: BytesPair,
+        bp_pt_dict: dict[BytesPair, set[PreToken]],
+        bp_count_dict: dict[BytesPair, int],
+        pretokens: dict[PreToken, int]
+    ):
+        pts_to_merge = tuple(bp_pt_dict[bp_to_merge])
+        for pt in pts_to_merge:
+            # update the pt-count dict
+            pt_count = pretokens.pop(pt)
+            new_pt = self._apply_merge_to_pretoken_naive(
+                (bp_to_merge, (pt, pt_count))
+            )[0]        
+            pretokens[new_pt] = pt_count
+
+            #update the bp-pt dict
+            for i in range(len(pt) - 1):
+                bp = BytesPair(pt[i], pt[i+1])
+                if not bp_pt_dict.__contains__(bp):
+                    continue
+                pt_set = bp_pt_dict[bp]
+                pt_set.discard(pt)
+                if len(pt_set) == 0:
+                    bp_pt_dict.pop(bp)
+            for i in range(len(new_pt) - 1):
+                bp = BytesPair(new_pt[i], new_pt[i+1])
+                if not bp_pt_dict.__contains__(bp):
+                    bp_pt_dict[bp] = set()
+                pt_set = bp_pt_dict[bp]
+                pt_set.add(new_pt)
+
+            #update the bp-count dict
+            for i in range(len(pt) - 1):
+                bp = BytesPair(pt[i], pt[i+1])
+                if bp not in bp_count_dict:
+                    continue
+                bp_count_dict[bp] -= pt_count
+                if bp_count_dict[bp] == 0:
+                    bp_count_dict.pop(bp)
+            for i in range(len(new_pt) - 1):
+                bp = BytesPair(new_pt[i], new_pt[i+1])
+                if bp not in bp_count_dict:
+                    bp_count_dict[bp] = 0
+                bp_count_dict[bp] += pt_count
+
+            
+            
+        
+    def _apply_merge_to_pretoken_naive(
+        self, params: tuple[BytesPair, PreTokenCount]
+    ) -> PreTokenCount:
+        """apply a merge to a pretoken"""
+        bp_to_merge, pretoken = params
+        word, count = pretoken
+        new_word = []
+        i = 0
+        while i < len(word):
+            if i < len(word) - 1 and (word[i], word[i + 1]) == bp_to_merge:
+                new_word.append(bp_to_merge.first + bp_to_merge.second)
+                i += 2  # skips the merged bytes
+                continue
+            new_word.append(word[i])
+            i += 1
+
+        return (tuple(new_word), count)
 
 class BPETokenizer:
     def __init__(
