@@ -11,7 +11,7 @@ if not log_path.exists():
 
 logging.basicConfig(
     filename=logging_utils.get_current_log_filename('run-', prepend_log_path=True),
-    level=logging.DEBUG,
+    level=logging.INFO,
     format="[%(levelname)s] %(asctime)s %(message)s",
 )
 

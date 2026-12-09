@@ -11,6 +11,7 @@ from torch import nn, Tensor
 
 from cs336_basics.layers import *
 from cs336_basics.optimizers import AdamW
+from cs336_basics.training_utils import *
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, Tokenized
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, PerfBPETrainer, Tokenized
 
@@ -551,7 +552,12 @@ def run_get_batch(
         is the sampled input sequences, and the second tuple item is the corresponding
         language modeling labels.
     """
-    raise NotImplementedError
+    return get_batch(
+        dataset,
+        batch_size,
+        context_length,
+        device
+    )
 
 
 def run_softmax(in_features: Float[Tensor, " ..."], dim: int) -> Float[Tensor, " ..."]:
