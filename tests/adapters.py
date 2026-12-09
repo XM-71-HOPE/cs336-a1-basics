@@ -9,13 +9,10 @@ import torch
 from jaxtyping import Bool, Float, Int
 from torch import nn, Tensor
 
-<<<<<<< HEAD
 from cs336_basics.layers import *
 from cs336_basics.optimizers import AdamW
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, Tokenized
-=======
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, PerfBPETrainer, Tokenized
->>>>>>> perf/improve-bp-count-performance
 
 
 def run_linear(

@@ -27,7 +27,46 @@ very lot of time spent on iterating over things, including bp_counting and mergi
 
 # train_bpe_expts_owt
 
-**OMITTED DUE TO SKILL ISSUE**
+## a)  
+the longest token is `ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ`, which makes absolutely no sense.
+
+## b) 
+one is longer obviously, and the owt has a much more diverse vocab at far glance.
+
+# tokenizer_experiments
+
+## a) Compression ratios
+
+I took the first 10 documents from each training set and encoded the same documents with both tokenizers. Each cell reports the mean of the per-document compression ratios in UTF-8 bytes per token.
+
+| Tokenizer | TinyStories samples | OWT samples |
+| --- | ---: | ---: |
+| TinyStories | 4.099662123022663 | 3.9942968906710092 |
+| OWT | 3.2132325095441763 | 4.70355404929347 |
+
+it is easily observed that   
+1. there is a degradation of performance for tokenizers on unseen vocabulary
+2. a more complex vocab, e.g. the owt tokenizer here, performs better on unseen corpus
+
+## c) Tokenizer throughput
+
+I measured the OWT tokenizer on the first 50 documents from the OWT training set. I timed the loop that consumes all token IDs from `encode_iterable` after loading the documents and tokenizer.
+
+| Metric | Result |
+| --- | ---: |
+| Input size (UTF-8 bytes) | 168,679 |
+| Encoding time (s) | 0.15506916800222825 |
+| Throughput (bytes/s) | 1,087,766.202483115 |
+
+I used the Pile's reported size of 825 GiB and assumed the same throughput for the extrapolation. [The Pile paper](https://arxiv.org/abs/2101.00027)
+
+$$
+\frac{825 \times 2^{30}\ \mathrm{bytes}}
+     {1{,}087{,}766.20\ \mathrm{bytes/s}}
+\approx 814{,}363\ \mathrm{s}
+\approx 226.2\ \mathrm{hours}
+\approx 9.43\ \mathrm{days}.
+$$
 
 # transformer_accounting
 
