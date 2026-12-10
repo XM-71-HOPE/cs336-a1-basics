@@ -8,7 +8,7 @@ from torch import nn
 
 def get_batch(
     dataset: npt.NDArray, batch_size: int, context_length: int, device: str
-) -> tuple[torch.Tensor, torch.Tensor]:
+) -> tuple[torch.LongTensor, torch.LongTensor]:
     N = dataset.shape[0]
     T = context_length
     B = batch_size
@@ -22,7 +22,7 @@ def get_batch(
     sampled = torch.from_numpy(sampled).to(dtype=torch.long, device=device)
     x = sampled[:, :T]
     y = sampled[:, 1:]
-    return (x, y)
+    return (x, y) # type: ignore
  
 def save_checkpoint(
     model: nn.Module,
