@@ -1,6 +1,6 @@
 from collections.abc import Callable
 import math
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 import einops
 import torch
@@ -77,3 +77,38 @@ class AdamW(optim.Optimizer):
                 state["v"] = v
                 state["t"] = t + 1
         return loss
+
+def cosine_lr_schedule(
+    t: int,
+    lr_max: float,
+    lr_min: float,
+    T_w: int,
+    T_c: int,
+) -> float:
+    if t < T_w:
+        return t / T_w * lr_max
+    if t > T_c:
+        return lr_min
+    return lr_min + 0.5 * (1 + math.cos((t - T_w) * math.pi / (T_c - T_w))) * (
+        lr_max - lr_min
+    )
+
+def gradient_clipping(
+    params: Iterable[nn.Parameter],
+    max_l2_norm: float,
+    eps: float = 1e-6
+):
+    l2_norms = []
+    for p in params:
+        if p.grad is None:
+            continue
+        l2_norms.append(
+            torch.linalg.vector_norm(p.grad)
+        )
+    l2_norm = torch.linalg.vector_norm(torch.stack(l2_norms))
+    if l2_norm < max_l2_norm: 
+        return
+    for p in params:
+        if p.grad is None:
+            continue
+        p.grad *= max_l2_norm / (l2_norm + eps)
