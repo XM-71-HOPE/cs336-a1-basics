@@ -1,6 +1,10 @@
+import os
+import typing
+
 import numpy as np
 import numpy.typing as npt
 import torch
+from torch import nn
 
 def get_batch(
     dataset: npt.NDArray, batch_size: int, context_length: int, device: str
@@ -20,3 +24,24 @@ def get_batch(
     y = sampled[:, 1:]
     return (x, y)
  
+def save_checkpoint(
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    iteration: int,
+    out: str | os.PathLike | typing.BinaryIO | typing.IO[bytes]
+):
+    checkpoint = {}
+    checkpoint["model"] = model.state_dict()
+    checkpoint["optimizer"] = optimizer.state_dict()
+    checkpoint["iteration"] = iteration
+    torch.save(checkpoint, out)
+
+def load_checkpoint(
+    src: str | os.PathLike | typing.BinaryIO | typing.IO[bytes],
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+) -> int:
+    checkpoint = torch.load(src)
+    model.load_state_dict(checkpoint["model"])
+    optimizer.load_state_dict(checkpoint["optimizer"])
+    return checkpoint["iteration"]
