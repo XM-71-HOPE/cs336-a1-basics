@@ -428,3 +428,51 @@ class TransformerLM(nn.Sequential):
         y = self.final_norm(y)
         y = self.lm_head(y)
         return y
+
+    def decode(
+        self,
+        prefill_tokens: torch.LongTensor,
+        max_tokens: int,
+        temperature: float,
+        top_p: float,
+        eot_token_id: int = 256
+    ) -> tuple[list[int], int]:
+        if not 0 < temperature <= 1:
+            raise ValueError(f"Illegal temperature: {temperature}")
+        if not 0 <= top_p <= 1:
+            raise ValueError(f"Illefal top_p: {top_p}")
+        prompt_len = prefill_tokens.shape[-1]
+        res = []
+        with torch.no_grad():
+            token_cnt = 0
+            while(token_cnt < max_tokens):
+                # temperatured softmax
+                logits = self(prefill_tokens)
+                logits = self(prefill_tokens)
+                probs = softmax(logits / temperature, dim = -1)
+
+                # top-p
+                sorted_probs, idx = torch.sort(probs, dim = -1, descending=True)
+                sum_probs = sorted_probs.cumsum(dim=-1)
+                k = (sum_probs < top_p).sum(dim=-1) + 1   # sum_probs < top_p: BoolTensor, summing over it for k, plus such that sum >= top_p
+                positions = torch.arange(0, probs.shape[-1], device=probs.device)
+                keep = positions < k[:, None]
+                qrobs = sorted_probs.masked_fill(~keep, 0) # qrobs = q + probs, as handout shows
+
+                # sampling
+                new_token_idx = torch.multinomial(
+                    qrobs, num_samples=1
+                )
+                new_token = idx[new_token_idx]
+                token_cnt+=1
+
+                # eot
+                if new_token.item() == eot_token_id:
+                    break
+
+                # new prefill tokens
+                prefill_tokens = torch.cat((prefill_tokens, new_token)) # type: ignore
+
+            res = prefill_tokens[prompt_len:].tolist()
+
+        return res, token_cnt

@@ -16,6 +16,8 @@ logging.basicConfig(
 )
 
 def register_args(parser: argparse.ArgumentParser):
+
+    # datasets
     parser.add_argument(
         "--data-set", type=str,
         default="/home/xm71/projects/cs336/assignments/assignment1-basics/results/tokenized_data/tinystories_train.tks"
@@ -24,6 +26,8 @@ def register_args(parser: argparse.ArgumentParser):
         "--eval-set", type=str,
         default=None
     )
+
+    # model sizes
     parser.add_argument(
         "--context-length", type=int,
         default = 256
@@ -52,6 +56,8 @@ def register_args(parser: argparse.ArgumentParser):
         "--batch-size", type = int,
         default = 1,
     )
+
+    # training hyperparams
     parser.add_argument(
         "--step-count", type = int,
         default = 114514
@@ -77,10 +83,14 @@ def register_args(parser: argparse.ArgumentParser):
         "--device", type=str,
         default='cuda:0'
     )
+
+    # logging
     parser.add_argument(
         "--log-interval", type = int,
         default=1000
     )
+
+    # checkpointing
     parser.add_argument(
         "--checkpoint-path", type = str,
         default="/home/xm71/projects/cs336/assignments/assignment1-basics/results/checkpoints/"
@@ -191,14 +201,6 @@ def main():
                                 iteration,
                                 args.checkpoint_path + "best_checkpoint.pt"
                             )
-
-
-
-                
-
-
-            
-    
 
 if __name__ == "__main__":
     main()

@@ -44,3 +44,14 @@ def cross_entropy_loss(
         return (log_sum_exp - target_logits).mean()
 
     return torch.exp((log_sum_exp - target_logits).mean())
+
+def apply_top_p(
+    probs: Float[Tensor, " batch_size vocab_size"], top_p: float
+) -> torch.Tensor:
+    sorted_probs, idx = torch.sort(probs, dim = -1, descending=True)
+    sum_probs = sorted_probs.cumsum(dim=-1)
+    k = (sum_probs < top_p).sum(dim=-1) + 1   # sum_probs < top_p: BoolTensor, summing over it for k, plus such that sum >= top_p
+    positions = torch.arange(0, probs.shape[-1], device=probs.device)
+    keep = positions < k[:, None]
+    qrobs = sorted_probs.masked_fill(~keep, 0) # qrobs = q + probs, as handout shows
+    return qrobs
