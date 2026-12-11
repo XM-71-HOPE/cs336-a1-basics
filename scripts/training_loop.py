@@ -81,6 +81,17 @@ def register_args(parser: argparse.ArgumentParser):
         "--log-interval", type = int,
         default=1000
     )
+    parser.add_argument(
+        "--checkpoint-path", type = str,
+        default="/home/xm71/projects/cs336/assignments/assignment1-basics/results/checkpoints/"
+    )
+    parser.add_argument(
+        "--num-checkpoints", type = int,
+        default=1 
+    )
+    parser.add_argument(
+        "--checkpoint-best", action = "store_true"
+    )
 
 def main():
     argparser = argparse.ArgumentParser()
@@ -129,6 +140,8 @@ def main():
         "history-", prepend_log_path=True, file_extension='.csv'
     )
 
+    min_val_loss = torch.inf
+
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         logging.info(f"related data history: {csv_path}")
@@ -166,6 +179,22 @@ def main():
                     [iteration, elapsed_time, train_loss, val_loss]
                 )
                 logging.info(f"iteration: {iteration}; avr_train_loss: {train_loss}; val_loss: {val_loss}")
+                if args.checkpoint_best:
+                    if val_loss is None:
+                        logging.info("skipping best checkpointing, no val set")
+                    else:
+                        if val_loss < min_val_loss:
+                            logging.info("new best checkpoint")
+                            training_utils.save_checkpoint(
+                                model,
+                                opt,
+                                iteration,
+                                args.checkpoint_path + "best_checkpoint.pt"
+                            )
+
+
+
+                
 
 
             
