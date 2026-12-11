@@ -1,14 +1,28 @@
 from __future__ import annotations
+import csv
+import logging
+import time
 import torch
 from torch import nn
 import numpy as np
 from cs336_basics import layers, optimizers, training_utils, functions
 import argparse
+from utils import logging_utils
+
+logging.basicConfig(
+    filename=logging_utils.get_current_log_filename('training/train-', prepend_log_path=True),
+    level=logging.INFO,
+    format="[%(levelname)s] %(asctime)s %(message)s",
+)
 
 def register_args(parser: argparse.ArgumentParser):
     parser.add_argument(
         "--data-set", type=str,
         default="/home/xm71/projects/cs336/assignments/assignment1-basics/results/tokenized_data/tinystories_train.tks"
+    )
+    parser.add_argument(
+        "--eval-set", type=str,
+        default=None
     )
     parser.add_argument(
         "--context-length", type=int,
@@ -63,7 +77,10 @@ def register_args(parser: argparse.ArgumentParser):
         "--device", type=str,
         default='cuda:0'
     )
-
+    parser.add_argument(
+        "--log-interval", type = int,
+        default=1000
+    )
 
 def main():
     argparser = argparse.ArgumentParser()
@@ -92,20 +109,66 @@ def main():
         mode = "r",
     )
 
-    iteration = 0
-    while(iteration < args.step_count):
-        opt.zero_grad()
-        batch = training_utils.get_batch(
-            dataset,
-            batch_size = args.batch_size,
+    evalset = None if args.eval_set == None else np.memmap(
+        args.eval_set,
+        dtype = np.uint16,
+        mode = "r"
+    )
+    if evalset is not None:
+        eval_batch = training_utils.get_batch(
+            evalset,
+            batch_size=8,
             context_length=args.context_length,
-            device = args.device
+            device=args.device
         )
-        loss = functions.cross_entropy_loss(
-            model(batch[0]), batch[1]
-        )
-        loss.backward()
-        opt.step()
+
+    iteration = 0
+    start_timer = time.perf_counter()
+
+    csv_path = logging_utils.get_current_log_filename(
+        "history-", prepend_log_path=True, file_extension='.csv'
+    )
+
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        logging.info(f"related data history: {csv_path}")
+        writer.writerow(["step", "elapsed_sec", "train_loss", "val_loss"])
+        while(iteration < args.step_count):
+            # model update
+            opt.zero_grad()
+            batch = training_utils.get_batch(
+                dataset,
+                batch_size = args.batch_size,
+                context_length=args.context_length,
+                device = args.device
+            )
+            tot_loss = functions.cross_entropy_loss(
+                model(batch[0]), batch[1]
+            )
+            tot_loss.backward()
+            opt.step()
+            iteration+=1
+
+            # logging
+            if iteration % args.log_interval == 0:
+                if evalset is not None:
+                    model.eval()
+                    with torch.no_grad():
+                        val_loss = functions.cross_entropy_loss(
+                            model(eval_batch[0]), eval_batch[1]
+                        )
+                    model.train()           
+                else:
+                    val_loss = None
+                train_loss = tot_loss / args.log_interval
+                elapsed_time = time.perf_counter() - start_timer
+                writer.writerow(
+                    [iteration, elapsed_time, train_loss, val_loss]
+                )
+                logging.info(f"iteration: {iteration}; avr_train_loss: {train_loss}; val_loss: {val_loss}")
+
+
+            
     
 
 if __name__ == "__main__":
