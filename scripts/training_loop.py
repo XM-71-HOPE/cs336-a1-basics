@@ -14,7 +14,7 @@ def register_args(parser: argparse.ArgumentParser):
     # metadata
     parser.add_argument(
         "--run-name", type=str,
-        default=None
+        default=''
     )
 
     # datasets
@@ -24,7 +24,7 @@ def register_args(parser: argparse.ArgumentParser):
     )
     parser.add_argument(
         "--eval-set", type=str,
-        default=''
+        default=None
     )
 
     # model sizes
@@ -166,7 +166,7 @@ def main():
     start_timer = time.perf_counter()
 
     csv_path = logging_utils.get_current_log_filename(
-        "training/history-", prepend_log_path=True, file_extension='.csv'
+        "training/history-" + args.run_name, prepend_log_path=True, file_extension='.csv'
     )
 
     min_val_loss = torch.inf
