@@ -9,13 +9,13 @@ from cs336_basics import layers, optimizers, training_utils, functions
 import argparse
 from utils import logging_utils
 
-logging.basicConfig(
-    filename=logging_utils.get_current_log_filename('training/train-', prepend_log_path=True),
-    level=logging.INFO,
-    format="[%(levelname)s] %(asctime)s %(message)s",
-)
-
 def register_args(parser: argparse.ArgumentParser):
+
+    # metadata
+    parser.add_argument(
+        "--run-name", type=str,
+        default=None
+    )
 
     # datasets
     parser.add_argument(
@@ -24,7 +24,7 @@ def register_args(parser: argparse.ArgumentParser):
     )
     parser.add_argument(
         "--eval-set", type=str,
-        default=None
+        default=''
     )
 
     # model sizes
@@ -111,10 +111,19 @@ def register_args(parser: argparse.ArgumentParser):
         "--checkpoint-best", action = "store_true"
     )
 
+
+
 def main():
     argparser = argparse.ArgumentParser()
     register_args(argparser)
     args = argparser.parse_args()
+    if args.run_name: 
+        args.run_name += '-'
+    logging.basicConfig(
+        filename=logging_utils.get_current_log_filename('training/train-' + args.run_name, prepend_log_path=True),
+        level=logging.INFO,
+        format="[%(levelname)s] %(asctime)s %(message)s",
+    )
     args.vocab_size = 10000
     model = layers.TransformerLM(
         vocab_size=args.vocab_size,
@@ -230,6 +239,7 @@ def main():
                                 iteration,
                                 args.checkpoint_path + "best_checkpoint.pt"
                             )
+                            min_val_loss = val_loss
     training_utils.save_checkpoint(
         model,
         opt,
