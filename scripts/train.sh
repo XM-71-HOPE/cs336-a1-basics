@@ -13,12 +13,12 @@ python scripts/training_loop.py \
     --d-model 512 \
     --d-ff 1344 \
     --rope-theta 10000 \
-    --batch-size 1 \
-    --step-count 100 \
+    --batch-size 8 \
+    --step-count 20000 \
     --lr 1e-4 \
     --betas 0.9 0.999 \
     --weight-decay 0.1 \
     --device cuda:0 \
-    --log-interval 10 \
+    --log-interval 400 \
     --checkpoint-path results/checkpoints/ \
     --num-checkpoints 1     #currently useless

@@ -12,7 +12,7 @@ from torch import nn, Tensor
 from cs336_basics.layers import *
 from cs336_basics.optimizers import AdamW, cosine_lr_schedule, gradient_clipping
 from cs336_basics.training_utils import *
-from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, Tokenized
+from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, PerfBPETokenizer, Tokenized
 from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, PerfBPETrainer, Tokenized
 
 
@@ -723,7 +723,7 @@ def get_tokenizer(
         A BPE tokenizer that uses the provided vocab, merges, and special tokens.
     """
     _merges = [BytesPair(s[0], s[1]) for s in merges]
-    return BPETokenizer(
+    return PerfBPETokenizer(
         vocab=vocab,
         merges=_merges,
         special_tokens=special_tokens

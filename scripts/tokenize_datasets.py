@@ -15,15 +15,16 @@ from pathlib import Path
 logging.basicConfig(
     filename=logging_utils.get_current_log_filename('tokenize-', prepend_log_path=True),
     level=logging.DEBUG,
-
     format="[%(levelname)s] %(asctime)s %(message)s",
 )
 
-
 special_tokens = ["<|endoftext|>"]
-data = "./data/TinyStoriesV2-GPT4-train.txt"
-tokenized_path = "./results/tokenized_tinystories_perf.pkl"
-output_path = "./results/tokenized_data/" + "tinystories_train.tks"
+# data = "./data/TinyStoriesV2-GPT4-train.txt"
+# tokenized_path = "./results/tokenized_tinystories_perf.pkl"
+# output_path = "./results/tokenized_data/" + "tinystories_train.tks"
+data = "./data/owt_valid.txt"
+tokenized_path = "./results/tokenized_owt_perf.pkl"
+output_path = "./results/tokenized_data/" + "owt_valid.tks"
 logging.info(f"currently working on: {data}")
 
 tokenized_trainer = BPETrainer()
