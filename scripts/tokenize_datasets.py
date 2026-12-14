@@ -4,7 +4,7 @@ from typing import Iterator
 import torch
 from cs336_basics import optimizers
 from tokenizer.pretokenizer import PreTokenizer
-from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, Tokenized
+from tokenizer.tokenizer import BPETokenizer, BPETrainer, BytesPair, PerfBPETokenizer, Tokenized
 from utils import constants, logging_utils, io_utils
 from torch import nn
 import logging
@@ -14,7 +14,7 @@ from pathlib import Path
 
 logging.basicConfig(
     filename=logging_utils.get_current_log_filename('tokenize-', prepend_log_path=True),
-    level=logging.DEBUG,
+    level=logging.INFO,
     format="[%(levelname)s] %(asctime)s %(message)s",
 )
 
@@ -22,19 +22,20 @@ special_tokens = ["<|endoftext|>"]
 # data = "./data/TinyStoriesV2-GPT4-train.txt"
 # tokenized_path = "./results/tokenized_tinystories_perf.pkl"
 # output_path = "./results/tokenized_data/" + "tinystories_train.tks"
-data = "./data/owt_valid.txt"
+data = "./data/owt_train.txt"
 tokenized_path = "./results/tokenized_owt_perf.pkl"
-output_path = "./results/tokenized_data/" + "owt_valid.tks"
+output_path = "./results/tokenized_data/" + "owt_train.tks"
 logging.info(f"currently working on: {data}")
 
 tokenized_trainer = BPETrainer()
 tokenized_trainer.read_tokenized_from_pkl(tokenized_path)
 
 assert tokenized_trainer.tokenized is not None
-tokenizer = BPETokenizer(
+tokenizer = PerfBPETokenizer(
     tokenized_trainer.tokenized.vocab,
     tokenized_trainer.tokenized.merge,
     special_tokens=special_tokens,
+    num_cache_pretokens=100000
 )
 
 
@@ -94,3 +95,5 @@ with open(output_path, "wb") as f:
 
 
 logging.info("all done!")
+info = tokenizer.cached_tokenize_pt.cache_info()
+logging.info(info)
