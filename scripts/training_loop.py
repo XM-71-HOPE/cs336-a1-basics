@@ -136,6 +136,7 @@ def main():
         device=args.device,
         dtype=torch.float32
     )
+    model.compile()
     opt = optimizers.AdamW(
         model.parameters(),
         lr = args.lr,
