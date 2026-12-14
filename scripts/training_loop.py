@@ -67,17 +67,6 @@ def register_args(parser: argparse.ArgumentParser):
         default=1e-4
     )
     parser.add_argument(
-        "--cos-lr-schedule", action="store_true"
-    )
-    parser.add_argument(
-        "--min-lr", type = float,
-        default=1e-5
-    )
-    parser.add_argument(
-        "--warm-up", type = int,
-        default=1
-    )
-    parser.add_argument(
         "--betas", type=float,
         nargs=2,
         default=(0.9, 0.999)
@@ -89,6 +78,18 @@ def register_args(parser: argparse.ArgumentParser):
     parser.add_argument(
         "--device", type=str,
         default='cuda:0'
+    )
+    # cosine scheduling
+    parser.add_argument(
+        "--warm-up", type = int,
+        default=1
+    )
+    parser.add_argument(
+        "--cos-lr-schedule", action="store_true"
+    )
+    parser.add_argument(
+        "--min-lr", type = float,
+        default=1e-5
     )
 
     # logging
@@ -156,15 +157,18 @@ def main():
     start_timer = time.perf_counter()
 
     csv_path = logging_utils.get_current_log_filename(
-        "history-", prepend_log_path=True, file_extension='.csv'
+        "training/history-", prepend_log_path=True, file_extension='.csv'
     )
 
     min_val_loss = torch.inf
 
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
+
         writer = csv.writer(f)
         logging.info(f"related data history: {csv_path}")
         writer.writerow(["step", "elapsed_sec", "train_loss", "val_loss"])
+
+        tot_loss = 0
         while(iteration < args.step_count):
             # model update
             opt.zero_grad()
@@ -174,10 +178,11 @@ def main():
                 context_length=args.context_length,
                 device = args.device
             )
-            tot_loss = functions.cross_entropy_loss(
+            step_loss = functions.cross_entropy_loss(
                 model(batch[0]), batch[1]
             )
-            tot_loss.backward()
+            step_loss.backward()
+            tot_loss += step_loss.item()
 
             if args.cos_lr_schedule:
                 lr = optimizers.cosine_lr_schedule(
@@ -195,21 +200,24 @@ def main():
 
             # logging
             if iteration % args.log_interval == 0:
+
                 if evalset is not None:
                     model.eval()
                     with torch.no_grad():
                         val_loss = functions.cross_entropy_loss(
                             model(eval_batch[0]), eval_batch[1]
-                        )
+                        ).item()
                     model.train()           
                 else:
                     val_loss = None
                 train_loss = tot_loss / args.log_interval
+                tot_loss = 0
                 elapsed_time = time.perf_counter() - start_timer
                 writer.writerow(
                     [iteration, elapsed_time, train_loss, val_loss]
                 )
                 logging.info(f"iteration: {iteration}; avr_train_loss: {train_loss}; val_loss: {val_loss}")
+
                 if args.checkpoint_best:
                     if val_loss is None:
                         logging.info("skipping best checkpointing, no val set")
