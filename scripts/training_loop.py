@@ -67,6 +67,13 @@ def register_args(parser: argparse.ArgumentParser):
         default=1e-4
     )
     parser.add_argument(
+        "--cos-lr-schedule", action="store_true"
+    )
+    parser.add_argument(
+        "--min-lr", type = float,
+        default=1e-5
+    )
+    parser.add_argument(
         "--warm-up", type = int,
         default=1
     )
@@ -105,6 +112,7 @@ def register_args(parser: argparse.ArgumentParser):
 
 def main():
     argparser = argparse.ArgumentParser()
+    register_args(argparser)
     args = argparser.parse_args()
     args.vocab_size = 10000
     model = layers.TransformerLM(
@@ -120,8 +128,9 @@ def main():
     )
     opt = optimizers.AdamW(
         model.parameters(),
+        lr = args.lr,
         betas = args.betas,
-        weight_decay=args.weight_decay
+        weight_decay=args.weight_decay,
     )
 
     dataset = np.memmap(
@@ -169,6 +178,18 @@ def main():
                 model(batch[0]), batch[1]
             )
             tot_loss.backward()
+
+            if args.cos_lr_schedule:
+                lr = optimizers.cosine_lr_schedule(
+                    t=iteration + 1,
+                    lr_max=args.lr,
+                    lr_min=args.min_lr,
+                    T_w=args.warm_up,
+                    T_c=args.step_count,
+                )
+                for group in opt.param_groups:
+                    group["lr"] = lr
+
             opt.step()
             iteration+=1
 
@@ -201,6 +222,12 @@ def main():
                                 iteration,
                                 args.checkpoint_path + "best_checkpoint.pt"
                             )
+    training_utils.save_checkpoint(
+        model,
+        opt,
+        iteration,
+        args.checkpoint_path + "final_checkpoint.pt"
+    )
 
 if __name__ == "__main__":
     main()
