@@ -2,6 +2,8 @@
     # --warm-up 1 \
     # --cos-lr-schedule \
     # --min-lr = 1e-5 \
+
+echo "now running 1e-4"
 mkdir -p results/checkpoints/1e-4-lr
 python scripts/training_loop.py \
     --run-name "1e-4-lr"\
@@ -20,9 +22,9 @@ python scripts/training_loop.py \
     --weight-decay 0.1 \
     --device cuda:0 \
     --log-interval 400 \
-    --checkpoint-path results/checkpoints/1e-4-lr/ \
-    --checkpoint-best
+    --checkpoint-path results/checkpoints/1e-4-lr/ 
 
+echo "now running 1e-3"
 mkdir -p results/checkpoints/1e-3-lr
 python scripts/training_loop.py \
     --run-name "1e-3-lr"\
@@ -41,9 +43,9 @@ python scripts/training_loop.py \
     --weight-decay 0.1 \
     --device cuda:0 \
     --log-interval 400 \
-    --checkpoint-path results/checkpoints/1e-3-lr/ \
-    --checkpoint-best
+    --checkpoint-path results/checkpoints/1e-3-lr/ 
 
+echo "now running 1e-2"
 mkdir -p results/checkpoints/1e-2-lr
 python scripts/training_loop.py \
     --run-name "1e-2-lr"\
@@ -62,9 +64,9 @@ python scripts/training_loop.py \
     --weight-decay 0.1 \
     --device cuda:0 \
     --log-interval 400 \
-    --checkpoint-path results/checkpoints/1e-2-lr/ \
-    --checkpoint-best
+    --checkpoint-path results/checkpoints/1e-2-lr/ 
 
+echo "now running 1e-5"
 mkdir -p results/checkpoints/1e-5-lr
 python scripts/training_loop.py \
     --run-name "1e-5-lr"\
@@ -83,5 +85,4 @@ python scripts/training_loop.py \
     --weight-decay 0.1 \
     --device cuda:0 \
     --log-interval 400 \
-    --checkpoint-path results/checkpoints/1e-5-lr/ \
-    --checkpoint-best
+    --checkpoint-path results/checkpoints/1e-5-lr/ 
