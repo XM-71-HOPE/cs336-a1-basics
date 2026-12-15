@@ -447,16 +447,15 @@ class TransformerLM(nn.Sequential):
             token_cnt = 0
             while(token_cnt < max_tokens):
                 # temperatured softmax
-                logits = self(prefill_tokens)
-                logits = self(prefill_tokens)
+                logits = self(prefill_tokens)[..., -1, :]       # keep the last token
                 probs = softmax(logits / temperature, dim = -1)
 
                 # top-p
                 sorted_probs, idx = torch.sort(probs, dim = -1, descending=True)
                 sum_probs = sorted_probs.cumsum(dim=-1)
-                k = (sum_probs < top_p).sum(dim=-1) + 1   # sum_probs < top_p: BoolTensor, summing over it for k, plus such that sum >= top_p
+                k = (sum_probs < top_p).sum(dim=-1, keepdim=True) + 1   # sum_probs < top_p: BoolTensor, summing over it for k, plus such that sum >= top_p
                 positions = torch.arange(0, probs.shape[-1], device=probs.device)
-                keep = positions < k[:, None]
+                keep = positions < k
                 qrobs = sorted_probs.masked_fill(~keep, 0) # qrobs = q + probs, as handout shows
 
                 # sampling
