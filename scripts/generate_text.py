@@ -50,7 +50,7 @@ def main():
                 generated, token_cnt = tokens = model.decode(
                     prefill, # type: ignore
                     max_tokens=256,
-                    temperature=1.,
+                    temperature=-1.,
                     top_p=0.9
                 )
                 decoded = tokenizer.decode(generated)

@@ -437,10 +437,10 @@ class TransformerLM(nn.Sequential):
         top_p: float,
         eot_token_id: int = 256
     ) -> tuple[list[int], int]:
-        if not 0 < temperature <= 1:
-            raise ValueError(f"Illegal temperature: {temperature}")
+        # if not 0 < temperature <= 1:
+            # raise ValueError(f"Illegal temperature: {temperature}")
         if not 0 <= top_p <= 1:
-            raise ValueError(f"Illefal top_p: {top_p}")
+            raise ValueError(f"Illegal top_p: {top_p}")
         prompt_len = prefill_tokens.shape[-1]
         res = []
         with torch.no_grad():
